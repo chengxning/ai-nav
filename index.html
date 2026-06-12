@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI工具集 - 发现最优质的AI工具</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <link href="https://unpkg.com/@remix-run/fonts@latest/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f5fa;
+            color: #333;
+            min-height: 100vh;
+        }
+        /* ===== 顶部导航 ===== */
+        .top-nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: #fff;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            z-index: 100;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+        }
+        .top-nav .logo {
+            font-size: 20px;
+            font-weight: 700;
+            color: #6C5CE7;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .top-nav .logo i { font-size: 22px; }
+        .top-nav .search-box {
+            flex: 1;
+            max-width: 520px;
+            margin: 0 24px;
+            position: relative;
+        }
+        .top-nav .search-box input {
+            width: 100%;
+            height: 36px;
+            border: 1.5px solid #e8e4f8;
+            border-radius: 20px;
+            padding: 0 16px 0 40px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+            background: #fafafa;
+        }
+        .top-nav .search-box input:focus { border-color: #6C5CE7; background: #fff; }
+        .top-nav .search-box i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #aaa;
+            font-size: 16px;
+        }
+        .top-nav .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+        .top-nav .nav-actions a {
+            color: #666;
+            font-size: 14px;
+            text-decoration: none;
+            padding: 6px 14px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .top-nav .nav-actions a:hover { background: #f0eeff; color: #6C5CE7; }
+        .top-nav .nav-actions .admin-link { color: #6C5CE7; font-weight: 500; }
+
+        /* ===== 主体布局 ===== */
+        .main-wrapper {
+            display: flex;
+            padding-top: 60px;
+            min-height: 100vh;
+        }
+        /* ===== 左侧边栏 ===== */
+        .sidebar {
+            position: fixed;
+            top: 60px;
+            left: 0;
+            width: 200px;
+            height: calc(100vh - 60px);
+            background: #fff;
+            border-right: 1px solid #eee;
+            overflow-y: auto;
+            padding: 16px 0;
+            flex-shrink: 0;
+        }
+        .sidebar-section { margin-bottom: 8px; }
+        .sidebar-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 8px 16px 4px;
+        }
+        .sidebar a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 16px;
+            font-size: 14px;
+            color: #555;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.15s;
+            border-left: 3px solid transparent;
+        }
+        .sidebar a:hover { background: #f5f0ff; color: #6C5CE7; }
+        .sidebar a.active {
+            background: #f0eeff;
+            color: #6C5CE7;
+            font-weight: 600;
+            border-left-color: #6C5CE7;
+        }
+        .sidebar a i { font-size: 16px; width: 20px; text-align: center; }
+        .sidebar .badge {
+            margin-left: auto;
+            background: #f0eeff;
+            color: #6C5CE7;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        /* ===== 主内容区 ===== */
+        .content-area {
+            margin-left: 200px;
+            flex: 1;
+            display: flex;
+            min-height: calc(100vh - 60px);
+        }
+        .tools-section {
+            flex: 1;
+            padding: 24px;
+            overflow: hidden;
+        }
+
+        /* ===== 右侧排行榜 ===== */
+        .rank-panel {
+            width: 280px;
+            flex-shrink: 0;
+            padding: 24px 16px;
+            border-left: 1px solid #eee;
+            background: #fff;
+        }
+        .rank-panel h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .rank-panel h3 i { color: #FFD700; }
+        .rank-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s;
+            text-decoration: none;
+            color: inherit;
+        }
+        .rank-item:hover { background: #f9f7ff; }
+        .rank-num {
+            font-size: 13px;
+            font-weight: 700;
+            color: #bbb;
+            width: 18px;
+            text-align: center;
+        }
+        .rank-num.top3 { color: #FF6B6B; }
+        .rank-icon { font-size: 20px; }
+        .rank-info { flex: 1; overflow: hidden; }
+        .rank-name { font-size: 13px; font-weight: 600; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .rank-views { font-size: 11px; color: #bbb; }
+
+        /* ===== 新闻区 ===== */
+        .news-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            border: 1px solid #eee;
+        }
+        .news-section h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 14px;
+        }
+        .news-scroll {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+        .news-scroll::-webkit-scrollbar { height: 3px; }
+        .news-scroll::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+        .news-item {
+            flex-shrink: 0;
+            width: 260px;
+            background: #f9f8ff;
+            border: 1px solid #ede9ff;
+            border-radius: 10px;
+            padding: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .news-item:hover { border-color: #6C5CE7; background: #fff; transform: translateY(-2px); }
+        .news-tag {
+            font-size: 11px;
+            color: #6C5CE7;
+            background: #ede9ff;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            display: inline-block;
+            margin-bottom: 6px;
+        }
+        .news-title {
+            font-size: 13px;
+            color: #333;
+            line-height: 1.5;
+            font-weight: 500;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .news-views { font-size: 11px; color: #bbb; margin-top: 8px; }
+
+        /* ===== 分类筛选栏 ===== */
+        .filter-bar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+        .filter-tag {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+            border: 1.5px solid #e8e4f8;
+            color: #666;
+            background: #fff;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .filter-tag:hover { border-color: #6C5CE7; color: #6C5CE7; }
+        .filter-tag.active {
+            background: #6C5CE7;
+            color: #fff;
+            border-color: #6C5CE7;
+        }
+
+        /* ===== 工具卡片网格 ===== */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        .section-header h2 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #333;
+        }
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 14px;
+        }
+        .tool-card {
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 12px;
+            padding: 18px;
+            cursor: pointer;
+            transition: all 0.25s;
+            position: relative;
+            overflow: hidden;
+        }
+        .tool-card:hover {
+            border-color: #c4b8f7;
+            box-shadow: 0 4px 16px rgba(108,92,231,0.1);
+            transform: translateY(-2px);
+        }
+        .tool-card .top-badges {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            display: flex;
+            gap: 4px;
+        }
+        .tool-card .badge-small {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        .badge-hot { background: #ffede8; color: #ff6b6b; }
+        .badge-free { background: #e6fff0; color: #00b894; }
+        .badge-china { background: #fff4e6; color: #e67e22; }
+        .tool-icon { font-size: 32px; margin-bottom: 10px; }
+        .tool-name { font-size: 15px; font-weight: 700; color: #333; margin-bottom: 6px; }
+        .tool-desc { font-size: 12px; color: #888; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .tool-footer { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+        .tool-tag { font-size: 11px; color: #6C5CE7; background: #f0eeff; padding: 2px 8px; border-radius: 4px; }
+
+        /* ===== 加载状态 ===== */
+        .loading { text-align: center; padding: 60px 0; color: #aaa; font-size: 14px; }
+        .loading i { font-size: 28px; display: block; margin-bottom: 10px; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .error-msg { text-align: center; padding: 40px; color: #ff6b6b; font-size: 14px; }
+
+        /* ===== 空状态 ===== */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #bbb;
+        }
+        .empty-state i { font-size: 48px; display: block; margin-bottom: 12px; }
+        .empty-state p { font-size: 14px; }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 1100px) {
+            .rank-panel { display: none; }
+        }
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .content-area { margin-left: 0; }
+            .top-nav .nav-actions a:not(.admin-link) { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<nav class="top-nav">
+    <div class="logo">
+        <i class="ri-robot-2-fill"></i>
+        AI工具集
+    </div>
+    <div class="search-box">
+        <i class="ri-search-line"></i>
+        <input type="text" id="searchInput" placeholder="搜索 AI 工具..." autocomplete="off">
+    </div>
+    <div class="nav-actions">
+        <a href="#" onclick="location.reload()">首页</a>
+        <a href="#" id="newsBtn">资讯</a>
+        <a href="admin.html" class="admin-link">管理</a>
+    </div>
+</nav>
+
+<div class="main-wrapper">
+    <!-- 左侧边栏 -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-section">
+            <div class="sidebar-title">工具分类</div>
+            <a href="#" class="active" data-category="all" onclick="filterCategory('all', this)">
+                <i class="ri-apps-line"></i>全部工具<span class="badge" id="totalCount">—</span>
+            </a>
+        </div>
+        <div id="categoryList"></div>
+        <div class="sidebar-section" style="margin-top:16px">
+            <div class="sidebar-title">快捷入口</div>
+            <a href="#" onclick="filterTag('免费', this)"><i class="ri-gift-line"></i>免费工具</a>
+            <a href="#" onclick="filterTag('热门', this)"><i class="ri-fire-line"></i>热门工具</a>
+            <a href="#" onclick="filterTag('国内可用', this)"><i class="ri-shield-check-line"></i>国内可用</a>
+        </div>
+    </aside>
+
+    <!-- 主内容 -->
+    <div class="content-area">
+        <div class="tools-section">
+            <!-- 新闻滚动 -->
+            <div class="news-section">
+                <h3><i class="ri-newspaper-line" style="color:#6C5CE7"></i> 最新资讯</h3>
+                <div class="news-scroll" id="newsList"><div class="loading"><i class="ri-loader-4-line"></i>加载中...</div></div>
+            </div>
+
+            <!-- 分类筛选 -->
+            <div class="filter-bar" id="filterBar"></div>
+
+            <!-- 工具网格 -->
+            <div class="section-header">
+                <h2 id="sectionTitle">全部工具</h2>
+            </div>
+            <div class="tools-grid" id="toolsGrid">
+                <div class="loading"><i class="ri-loader-4-line"></i>加载中...</div>
+            </div>
+        </div>
+
+        <!-- 右侧排行榜 -->
+        <div class="rank-panel">
+            <h3><i class="ri-fire-fill"></i>热门工具 TOP10</h3>
+            <div id="rankList"><div class="loading" style="padding:20px 0"><i class="ri-loader-4-line"></i></div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===== Supabase 配置 =====
+    const SUPABASE_URL = 'https://xddxundfeirylrtsokmk.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhkZHh1bmRmZWlyeWxydHNva21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyNDI3MDUsImV4cCI6MjA5NjgxODcwNX0.Drkzlmz5EujHDj6HpjUuE_QhPZNKpjDDgcO330_L_Vs';
+    
+    const { createClient } = window.supabase;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let allTools = [];
+    let allCategories = [];
+    let currentFilter = 'all';
+    let currentTag = null;
+    let searchKeyword = '';
+
+    // ===== 加载分类 =====
+    async function loadCategories() {
+        const { data, error } = await supabase
+            .from('categories')
+            .select('*')
+            .order('sort_order');
+        if (error) { console.error('分类加载失败', error); return; }
+        allCategories = data || [];
+        renderSidebar();
+        renderFilterBar();
+    }
+
+    function renderSidebar() {
+        const container = document.getElementById('categoryList');
+        let html = '<div class="sidebar-section"><div class="sidebar-title">分类</div>';
+        allCategories.forEach(cat => {
+            const count = allTools.filter(t => t.category_slug === cat.slug).length;
+            html += `<a href="#" data-category="${cat.slug}" onclick="filterCategory('${cat.slug}', this)">
+                <i>${cat.icon || '📁'}</i>${cat.name}<span class="badge">${count}</span>
+            </a>`;
+        });
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    function renderFilterBar() {
+        const container = document.getElementById('filterBar');
+        let html = `<span class="filter-tag ${currentFilter==='all'?'active':''}" onclick="filterCategory('all', this)">全部</span>`;
+        allCategories.forEach(cat => {
+            html += `<span class="filter-tag" data-category="${cat.slug}" onclick="filterCategory('${cat.slug}', this)">${cat.icon} ${cat.name}</span>`;
+        });
+        container.innerHTML = html;
+    }
+
+    // ===== 加载工具 =====
+    async function loadTools() {
+        const { data, error } = await supabase
+            .from('tools')
+            .select('*')
+            .order('sort_order');
+        if (error) {
+            document.getElementById('toolsGrid').innerHTML = '<div class="error-msg">数据加载失败，请检查网络或稍后重试</div>';
+            return;
+        }
+        allTools = data || [];
+        document.getElementById('totalCount').textContent = allTools.length;
+        renderTools();
+        renderRank();
+    }
+
+    function filterCategory(slug, el) {
+        currentFilter = slug;
+        currentTag = null;
+        searchKeyword = '';
+        document.getElementById('searchInput').value = '';
+        // 更新侧边栏高亮
+        document.querySelectorAll('.sidebar a[data-category]').forEach(a => a.classList.remove('active'));
+        if (el) el.classList.add('active');
+        // 更新筛选栏
+        document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll(`.filter-tag[data-category="${slug}"]`).forEach(t => t.classList.add('active'));
+        // 更新标题
+        if (slug === 'all') {
+            document.getElementById('sectionTitle').textContent = '全部工具';
+        } else {
+            const cat = allCategories.find(c => c.slug === slug);
+            document.getElementById('sectionTitle').textContent = cat ? cat.name : slug;
+        }
+        renderTools();
+    }
+
+    function filterTag(tag, el) {
+        currentTag = tag;
+        currentFilter = 'all';
+        searchKeyword = '';
+        document.getElementById('searchInput').value = '';
+        document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+        document.getElementById('sectionTitle').textContent = tag + '工具';
+        // 更新侧边栏
+        document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+        renderTools();
+    }
+
+    function renderTools() {
+        let filtered = allTools;
+        if (currentFilter !== 'all') {
+            filtered = filtered.filter(t => t.category_slug === currentFilter);
+        }
+        if (currentTag) {
+            filtered = filtered.filter(t => t.tags && t.tags.includes(currentTag));
+        }
+        if (searchKeyword) {
+            const kw = searchKeyword.toLowerCase();
+            filtered = filtered.filter(t =>
+                t.name.toLowerCase().includes(kw) ||
+                (t.description && t.description.toLowerCase().includes(kw)) ||
+                (t.tags && t.tags.some(tag => tag.toLowerCase().includes(kw)))
+            );
+        }
+        if (!filtered.length) {
+            document.getElementById('toolsGrid').innerHTML = '<div class="empty-state"><i class="ri-inbox-line"></i><p>暂无工具</p></div>';
+            return;
+        }
+        let html = '';
+        filtered.forEach(tool => {
+            const badges = [];
+            if (tool.is_hot) badges.push('<span class="badge-small badge-hot">🔥 热门</span>');
+            if (tool.is_free) badges.push('<span class="badge-small badge-free">✓ 免费</span>');
+            if (tool.is_china) badges.push('<span class="badge-small badge-china">🇨🇳 国内</span>');
+            const tags = (tool.tags || []).map(t => `<span class="tool-tag">${t}</span>`).join('');
+            html += `<div class="tool-card" onclick="window.open('${tool.url || '#'}', '_blank')">
+                <div class="top-badges">${badges.join('')}</div>
+                <div class="tool-icon">${tool.icon || '🤖'}</div>
+                <div class="tool-name">${tool.name}</div>
+                <div class="tool-desc">${tool.description || ''}</div>
+                <div class="tool-footer">${tags}</div>
+            </div>`;
+        });
+        document.getElementById('toolsGrid').innerHTML = html;
+    }
+
+    // ===== 排行榜 =====
+    function renderRank() {
+        const hot = allTools.filter(t => t.is_hot).sort((a, b) => (b.view_count || 0) - (a.view_count || 0)).slice(0, 10);
+        if (!hot.length) {
+            document.getElementById('rankList').innerHTML = '<div class="empty-state"><p>暂无数据</p></div>';
+            return;
+        }
+        let html = '';
+        hot.forEach((tool, i) => {
+            const numClass = i < 3 ? 'top3' : '';
+            html += `<a href="${tool.url || '#'}" target="_blank" class="rank-item">
+                <span class="rank-num ${numClass}">${i + 1}</span>
+                <span class="rank-icon">${tool.icon || '🤖'}</span>
+                <div class="rank-info">
+                    <div class="rank-name">${tool.name}</div>
+                    <div class="rank-views">${(tool.view_count || 0).toLocaleString()} 次浏览</div>
+                </div>
+            </a>`;
+        });
+        document.getElementById('rankList').innerHTML = html;
+    }
+
+    // ===== 加载新闻 =====
+    async function loadNews() {
+        const { data, error } = await supabase
+            .from('news')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(10);
+        if (error) {
+            document.getElementById('newsList').innerHTML = '<div style="color:#bbb;font-size:13px;padding:10px">暂无资讯</div>';
+            return;
+        }
+        if (!data || !data.length) {
+            document.getElementById('newsList').innerHTML = '<div style="color:#bbb;font-size:13px;padding:10px">暂无资讯</div>';
+            return;
+        }
+        let html = '';
+        data.forEach(n => {
+            html += `<div class="news-item">
+                <span class="news-tag">${n.tag || 'AI'}</span>
+                <div class="news-title">${n.title}</div>
+                <div class="news-views"><i class="ri-eye-line"></i> ${(n.views || 0).toLocaleString()} 阅读</div>
+            </div>`;
+        });
+        document.getElementById('newsList').innerHTML = html;
+    }
+
+    // ===== 搜索 =====
+    document.getElementById('searchInput').addEventListener('input', function() {
+        searchKeyword = this.value.trim();
+        currentFilter = 'all';
+        currentTag = null;
+        document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+        document.querySelector('.filter-tag').classList.add('active');
+        document.getElementById('sectionTitle').textContent = searchKeyword ? '搜索结果' : '全部工具';
+        renderTools();
+    });
+
+    // ===== 新闻锚点跳转 =====
+    document.getElementById('newsBtn').addEventListener('click', function(e) {
+        e.preventDefault();
+        document.querySelector('.news-section').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // ===== 初始化 =====
+    async function init() {
+        await loadCategories();
+        await loadTools();
+        await loadNews();
+    }
+    init();
+</script>
+</body>
+</html>

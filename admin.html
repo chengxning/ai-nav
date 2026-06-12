@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI工具集 - 后台管理</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <link href="https://unpkg.com/@remix-run/fonts@latest/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', sans-serif;
+            background: #f0f2f5;
+            color: #333;
+        }
+        /* 登录页 */
+        .login-wrap {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #6C5CE7, #a29bfe);
+        }
+        .login-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 40px;
+            width: 380px;
+            box-shadow: 0 20px 60px rgba(108,92,231,0.3);
+        }
+        .login-card h2 {
+            text-align: center;
+            color: #6C5CE7;
+            font-size: 22px;
+            margin-bottom: 8px;
+        }
+        .login-card p {
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+            margin-bottom: 28px;
+        }
+        .login-card input {
+            width: 100%;
+            height: 44px;
+            border: 1.5px solid #e8e4f8;
+            border-radius: 10px;
+            padding: 0 14px;
+            font-size: 14px;
+            outline: none;
+            margin-bottom: 14px;
+            transition: border-color 0.2s;
+        }
+        .login-card input:focus { border-color: #6C5CE7; }
+        .login-card button {
+            width: 100%;
+            height: 44px;
+            background: #6C5CE7;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .login-card button:hover { background: #5a4bd4; }
+        .login-error { color: #ff6b6b; font-size: 13px; text-align: center; margin-bottom: 12px; display: none; }
+
+        /* 后台主体 */
+        .admin-body { display: none; }
+        .admin-top {
+            background: #fff;
+            height: 60px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+        }
+        .admin-top .logo {
+            font-size: 18px;
+            font-weight: 700;
+            color: #6C5CE7;
+        }
+        .admin-top .user-info {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            color: #888;
+        }
+        .admin-top .logout-btn {
+            color: #ff6b6b;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .admin-layout {
+            display: flex;
+            padding-top: 60px;
+            min-height: 100vh;
+        }
+        .admin-sidebar {
+            width: 200px;
+            background: #fff;
+            border-right: 1px solid #eee;
+            position: fixed;
+            top: 60px;
+            bottom: 0;
+            left: 0;
+            padding: 16px 0;
+        }
+        .admin-sidebar a {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 11px 20px;
+            font-size: 14px;
+            color: #555;
+            text-decoration: none;
+            cursor: pointer;
+            border-left: 3px solid transparent;
+            transition: all 0.15s;
+        }
+        .admin-sidebar a:hover { background: #f5f0ff; color: #6C5CE7; }
+        .admin-sidebar a.active {
+            background: #f0eeff;
+            color: #6C5CE7;
+            font-weight: 600;
+            border-left-color: #6C5CE7;
+        }
+
+        .admin-content {
+            margin-left: 200px;
+            flex: 1;
+            padding: 24px;
+        }
+
+        /* 面板通用 */
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .panel-header h2 { font-size: 18px; font-weight: 700; color: #333; }
+        .btn-primary {
+            background: #6C5CE7;
+            color: #fff;
+            border: none;
+            padding: 9px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-primary:hover { background: #5a4bd4; }
+        .btn-danger {
+            background: #ff6b6b;
+            color: #fff;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-danger:hover { background: #ff5252; }
+        .btn-secondary {
+            background: #eee;
+            color: #666;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        /* 表格 */
+        .data-table {
+            width: 100%;
+            background: #fff;
+            border-radius: 12px;
+            border: 1px solid #eee;
+            overflow: hidden;
+            font-size: 13px;
+        }
+        .data-table th {
+            background: #f9f8ff;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 1px solid #eee;
+        }
+        .data-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f5f5f5;
+            color: #666;
+        }
+        .data-table tr:last-child td { border-bottom: none; }
+        .data-table tr:hover td { background: #fafafa; }
+        .table-tool { display: flex; gap: 6px; align-items: center; }
+        .table-tool .btn-danger, .table-tool .btn-secondary { padding: 5px 12px; font-size: 12px; }
+        .tag-cell { display: flex; gap: 4px; flex-wrap: wrap; }
+        .tag-cell span { background: #f0eeff; color: #6C5CE7; padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+        .icon-cell { font-size: 20px; }
+        .url-link { color: #6C5CE7; text-decoration: none; font-size: 12px; }
+        .url-link:hover { text-decoration: underline; }
+
+        /* 分页 */
+        .pagination { display: flex; gap: 4px; margin-top: 16px; justify-content: center; }
+        .pagination button {
+            padding: 6px 12px;
+            border: 1px solid #e8e4f8;
+            background: #fff;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            color: #666;
+        }
+        .pagination button.active { background: #6C5CE7; color: #fff; border-color: #6C5CE7; }
+        .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 14px;
+            padding: 28px;
+            width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        }
+        .modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 20px; color: #333; }
+        .modal .form-row { margin-bottom: 14px; }
+        .modal label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 5px; }
+        .modal input, .modal select, .modal textarea {
+            width: 100%;
+            height: 38px;
+            border: 1.5px solid #e8e4f8;
+            border-radius: 8px;
+            padding: 0 12px;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .modal textarea { height: auto; padding: 8px 12px; resize: vertical; }
+        .modal input:focus, .modal select:focus, .modal textarea:focus { border-color: #6C5CE7; }
+        .modal .form-tips { font-size: 11px; color: #aaa; margin-top: 3px; }
+        .modal .checkbox-row { display: flex; gap: 20px; flex-wrap: wrap; }
+        .modal .checkbox-row label { font-weight: 400; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .modal .checkbox-row input[type="checkbox"] { width: auto; height: auto; }
+        .modal .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+        .modal .btn-cancel { background: #eee; color: #666; border: none; padding: 9px 20px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+        .modal .btn-save { background: #6C5CE7; color: #fff; border: none; padding: 9px 24px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+        /* 统计卡片 */
+        .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        .stat-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #eee;
+        }
+        .stat-card .stat-num { font-size: 28px; font-weight: 700; color: #6C5CE7; }
+        .stat-card .stat-label { font-size: 12px; color: #999; margin-top: 4px; }
+
+        /* Tab 切换 */
+        .tab-bar { display: flex; gap: 4px; margin-bottom: 16px; background: #f5f5fa; border-radius: 10px; padding: 4px; }
+        .tab-bar button {
+            flex: 1;
+            padding: 8px 16px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            color: #888;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tab-bar button.active { background: #fff; color: #6C5CE7; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #fff;
+            z-index: 300;
+            transition: opacity 0.3s;
+        }
+        .toast.success { background: #00b894; }
+        .toast.error { background: #ff6b6b; }
+
+        /* 空状态 */
+        .empty-cell { color: #ccc; font-size: 12px; }
+
+        /* 编辑状态下隐藏面板 */
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        @media (max-width: 768px) {
+            .admin-sidebar { width: 60px; }
+            .admin-content { margin-left: 60px; }
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 登录页 -->
+<div class="login-wrap" id="loginPage">
+    <div class="login-card">
+        <h2>🔐 后台登录</h2>
+        <p>AI工具集 · 管理后台</p>
+        <div class="login-error" id="loginError">用户名或密码错误</div>
+        <input type="text" id="loginUser" placeholder="用户名" value="admin">
+        <input type="password" id="loginPass" placeholder="密码" value="admin123">
+        <button onclick="doLogin()">登 录</button>
+        <p style="margin-top:16px;font-size:11px;color:#ccc">默认账号：admin / admin123</p>
+    </div>
+</div>
+
+<!-- 后台主体 -->
+<div class="admin-body" id="adminBody">
+    <div class="admin-top">
+        <div class="logo">🤖 AI工具集 · 管理后台</div>
+        <div class="user-info">
+            <span>👤 <span id="adminUser">admin</span></span>
+            <span class="logout-btn" onclick="logout()">退出登录</span>
+        </div>
+    </div>
+    <div class="admin-layout">
+        <div class="admin-sidebar">
+            <a href="#" class="active" onclick="showPanel('dashboard', this)"><i class="ri-dashboard-line"></i>数据概览</a>
+            <a href="#" onclick="showPanel('tools', this)"><i class="ri-robot-2-line"></i>工具管理</a>
+            <a href="#" onclick="showPanel('categories', this)"><i class="ri-folder-line"></i>分类管理</a>
+            <a href="#" onclick="showPanel('news', this)"><i class="ri-newspaper-line"></i>新闻管理</a>
+            <a href="#" onclick="showPanel('setup', this)"><i class="ri-settings-line"></i>初始化数据库</a>
+        </div>
+
+        <div class="admin-content">
+            <!-- 数据概览 -->
+            <div class="panel active" id="panel-dashboard">
+                <div class="panel-header">
+                    <h2>📊 数据概览</h2>
+                </div>
+                <div class="stats-row">
+                    <div class="stat-card">
+                        <div class="stat-num" id="statTools">—</div>
+                        <div class="stat-label">AI工具</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num" id="statCategories">—</div>
+                        <div class="stat-label">分类</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num" id="statNews">—</div>
+                        <div class="stat-label">新闻</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-num" id="statHot">—</div>
+                        <div class="stat-label">热门工具</div>
+                    </div>
+                </div>
+                <p style="color:#aaa;font-size:13px">
+                    💡 提示：首次使用请先点击左侧「初始化数据库」运行建表SQL，
+                    然后回到这里刷新数据。
+                </p>
+            </div>
+
+            <!-- 工具管理 -->
+            <div class="panel" id="panel-tools">
+                <div class="panel-header">
+                    <h2>🤖 工具管理</h2>
+                    <button class="btn-primary" onclick="openToolModal()"><i class="ri-add-line"></i> 添加工具</button>
+                </div>
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>图标</th>
+                                <th>名称</th>
+                                <th>分类</th>
+                                <th>标签</th>
+                                <th>免费</th>
+                                <th>热门</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="toolsTable"></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="toolsPagination"></div>
+            </div>
+
+            <!-- 分类管理 -->
+            <div class="panel" id="panel-categories">
+                <div class="panel-header">
+                    <h2>📁 分类管理</h2>
+                    <button class="btn-primary" onclick="openCatModal()"><i class="ri-add-line"></i> 添加分类</button>
+                </div>
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>排序</th>
+                                <th>图标</th>
+                                <th>名称</th>
+                                <th>标识</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="catsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 新闻管理 -->
+            <div class="panel" id="panel-news">
+                <div class="panel-header">
+                    <h2>📰 新闻管理</h2>
+                    <button class="btn-primary" onclick="openNewsModal()"><i class="ri-add-line"></i> 添加新闻</button>
+                </div>
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>标题</th>
+                                <th>标签</th>
+                                <th>浏览</th>
+                                <th>时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="newsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 初始化数据库 -->
+            <div class="panel" id="panel-setup">
+                <div class="panel-header">
+                    <h2>🗄️ 初始化数据库</h2>
+                </div>
+                <p style="color:#666;font-size:13px;margin-bottom:16px;line-height:1.8">
+                    点击下方按钮，在弹出的 Supabase SQL Editor 页面中粘贴并运行初始化脚本。
+                    脚本会自动创建所有表、插入示例数据并配置权限。
+                </p>
+                <button class="btn-primary" onclick="openSetup()">
+                    <i class="ri-external-link-line"></i> 前往 Supabase SQL Editor
+                </button>
+                <div style="margin-top:24px">
+                    <div class="panel-header"><h2>📋 SQL脚本内容</h2></div>
+                    <pre id="sqlPreview" style="background:#1e1e1e;color:#a9dc76;font-size:12px;padding:20px;border-radius:10px;overflow-x:auto;line-height:1.6;max-height:400px;overflow-y:auto"></pre>
+                    <p style="color:#aaa;font-size:12px;margin-top:8px">
+                        复制上方脚本 → 打开 Supabase SQL Editor → 粘贴 → 点击 Run
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 工具弹窗 -->
+<div class="modal-overlay" id="toolModal">
+    <div class="modal">
+        <h3 id="toolModalTitle">添加工具</h3>
+        <input type="hidden" id="toolId">
+        <div class="form-row">
+            <label>工具名称 *</label>
+            <input type="text" id="toolName" placeholder="如：ChatGPT">
+        </div>
+        <div class="form-row">
+            <label>图标（emoji）</label>
+            <input type="text" id="toolIcon" placeholder="如：💬">
+        </div>
+        <div class="form-row">
+            <label>分类 *</label>
+            <select id="toolCat"><option value="">请选择分类</option></select>
+        </div>
+        <div class="form-row">
+            <label>网址 URL</label>
+            <input type="text" id="toolUrl" placeholder="https://...">
+        </div>
+        <div class="form-row">
+            <label>描述</label>
+            <textarea id="toolDesc" rows="3" placeholder="简要描述工具功能..."></textarea>
+        </div>
+        <div class="form-row">
+            <label>标签（逗号分隔）</label>
+            <input type="text" id="toolTags" placeholder="免费额度, 热门">
+        </div>
+        <div class="form-row">
+            <label>属性</label>
+            <div class="checkbox-row">
+                <label><input type="checkbox" id="toolFree"> 免费</label>
+                <label><input type="checkbox" id="toolHot"> 热门</label>
+                <label><input type="checkbox" id="toolChina"> 国内可用</label>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="btn-cancel" onclick="closeModal('toolModal')">取消</button>
+            <button class="btn-save" onclick="saveTool()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 分类弹窗 -->
+<div class="modal-overlay" id="catModal">
+    <div class="modal">
+        <h3 id="catModalTitle">添加分类</h3>
+        <input type="hidden" id="catId">
+        <div class="form-row">
+            <label>分类名称 *</label>
+            <input type="text" id="catName" placeholder="如：AI写作">
+        </div>
+        <div class="form-row">
+            <label>图标（emoji）</label>
+            <input type="text" id="catIcon" placeholder="如：✍️">
+        </div>
+        <div class="form-row">
+            <label>排序</label>
+            <input type="number" id="catSort" value="0" placeholder="数字越小越靠前">
+        </div>
+        <div class="form-actions">
+            <button class="btn-cancel" onclick="closeModal('catModal')">取消</button>
+            <button class="btn-save" onclick="saveCat()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 新闻弹窗 -->
+<div class="modal-overlay" id="newsModal">
+    <div class="modal">
+        <h3 id="newsModalTitle">添加新闻</h3>
+        <input type="hidden" id="newsId">
+        <div class="form-row">
+            <label>标题 *</label>
+            <input type="text" id="newsTitle" placeholder="新闻标题">
+        </div>
+        <div class="form-row">
+            <label>标签</label>
+            <input type="text" id="newsTag" placeholder="如：AI大模型">
+        </div>
+        <div class="form-actions">
+            <button class="btn-cancel" onclick="closeModal('newsModal')">取消</button>
+            <button class="btn-save" onclick="saveNews()">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" style="display:none"></div>
+
+<script>
+    // ===== Supabase =====
+    const SUPABASE_URL = 'https://xddxundfeirylrtsokmk.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhkZHh1bmRmZWlyeWxydHNva21rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEyNDI3MDUsImV4cCI6MjA5NjgxODcwNX0.Drkzlmz5EujHDj6HpjUuE_QhPZNKpjDDgcO330_L_Vs';
+    const { createClient } = window.supabase;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ===== SQL脚本内容 =====
+    const SQL_SCRIPT = `-- ============================================
+-- AI工具集数据库初始化脚本
+-- 在 Supabase SQL Editor 中运行
+-- ============================================
+
+-- 1. 创建工具分类表
+CREATE TABLE IF NOT EXISTS categories (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    icon TEXT,
+    sort_order INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2. 创建工具表
+CREATE TABLE IF NOT EXISTS tools (
+    id BIGSERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    category_slug TEXT REFERENCES categories(slug),
+    icon TEXT,
+    description TEXT,
+    url TEXT,
+    tags TEXT[] DEFAULT '{}',
+    is_free BOOLEAN DEFAULT FALSE,
+    is_china BOOLEAN DEFAULT FALSE,
+    is_hot BOOLEAN DEFAULT FALSE,
+    sort_order INT DEFAULT 0,
+    view_count INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3. 创建新闻表
+CREATE TABLE IF NOT EXISTS news (
+    id BIGSERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    tag TEXT,
+    views INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 4. 插入默认分类
+INSERT INTO categories (name, slug, icon, sort_order) VALUES
+    ('AI写作', 'writing', '✍️', 1),
+    ('AI图像', 'image', '🎨', 2),
+    ('AI视频', 'video', '🎬', 3),
+    ('AI编程', 'code', '💻', 4),
+    ('AI音频', 'audio', '🎵', 5),
+    ('AI办公', 'office', '📊', 6),
+    ('AI设计', 'design', '🎯', 7),
+    ('AI对话', 'chat', '💬', 8)
+ON CONFLICT (slug) DO NOTHING;
+
+-- 5. 插入示例工具
+INSERT INTO tools (name, category_slug, icon, description, url, tags, is_free, is_china, is_hot, sort_order) VALUES
+    ('ChatGPT', 'chat', '💬', 'OpenAI开发的对话AI工具', 'https://chat.openai.com', ARRAY['免费额度','热门'], false, false, true, 1),
+    ('Claude', 'chat', '🤖', 'Anthropic开发的AI助手', 'https://claude.ai', ARRAY['免费额度','热门'], false, false, true, 2),
+    ('Midjourney', 'image', '🎨', '最强AI绘画工具之一', 'https://www.midjourney.com', ARRAY['付费','热门'], false, false, true, 3),
+    ('豆包', 'chat', '🫛', '字节跳动AI助手', 'https://www.doubao.com', ARRAY['免费','国内可用','热门'], true, true, true, 4),
+    ('Kimi', 'chat', '🌙', '月之暗面AI助手', 'https://kimi.moonshot.cn', ARRAY['免费额度','国内可用'], true, true, true, 5),
+    ('即梦AI', 'image', '✨', '字节跳动旗下AI绘画', 'https://jimeng.jianying.com', ARRAY['免费额度','国内可用'], true, true, true, 6),
+    ('可灵AI', 'video', '🎬', '快手AI视频生成', 'https://klingai.kuaishou.com', ARRAY['免费额度','国内可用'], true, true, true, 7),
+    ('GitHub Copilot', 'code', '💻', 'AI代码补全工具', 'https://github.com/features/copilot', ARRAY['付费'], false, false, true, 8),
+    ('通义千问', 'chat', '📝', '阿里云大语言模型', 'https://tongyi.aliyun.com', ARRAY['免费','国内可用'], true, true, false, 9),
+    ('Gamma', 'office', '📊', 'AI驱动PPT生成', 'https://gamma.app', ARRAY['免费额度','热门'], true, false, true, 10)
+ON CONFLICT DO NOTHING;
+
+-- 6. 插入示例新闻
+INSERT INTO news (title, tag, views) VALUES
+    ('OpenAI发布GPT-5，AGI能力再获突破', 'AI大模型', 12000),
+    ('可灵AI 2.0上线：支持4K画质', 'AI视频', 8600),
+    ('GitHub Copilot推出免费版', 'AI编程', 23000)
+ON CONFLICT DO NOTHING;
+
+-- ============================================
+-- 启用RLS策略（让前台可读）
+-- ============================================
+ALTER TABLE tools ENABLE ROW LEVEL SECURITY;
+ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE news ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Allow public read tools" ON tools FOR SELECT USING (true);
+CREATE POLICY "Allow public read categories" ON categories FOR SELECT USING (true);
+CREATE POLICY "Allow public read news" ON news FOR SELECT USING (true);
+CREATE POLICY "Allow public insert tools" ON tools FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public delete tools" ON tools FOR DELETE USING (true);
+CREATE POLICY "Allow public update tools" ON tools FOR UPDATE USING (true);
+CREATE POLICY "Allow public insert news" ON news FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public delete news" ON news FOR DELETE USING (true);
+CREATE POLICY "Allow public update news" ON news FOR UPDATE USING (true);`;
+
+    document.getElementById('sqlPreview').textContent = SQL_SCRIPT;
+
+    // ===== 登录 =====
+    function doLogin() {
+        const u = document.getElementById('loginUser').value;
+        const p = document.getElementById('loginPass').value;
+        if (u === 'admin' && p === 'admin123') {
+            sessionStorage.setItem('aiNavAdmin', '1');
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('adminBody').style.display = 'block';
+            document.getElementById('adminUser').textContent = u;
+            loadDashboard();
+        } else {
+            document.getElementById('loginError').style.display = 'block';
+        }
+    }
+    document.getElementById('loginPass').addEventListener('keyup', e => { if (e.key === 'Enter') doLogin(); });
+
+    function logout() {
+        sessionStorage.removeItem('aiNavAdmin');
+        location.reload();
+    }
+
+    // ===== 面板切换 =====
+    function showPanel(name, el) {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('panel-' + name).classList.add('active');
+        document.querySelectorAll('.admin-sidebar a').forEach(a => a.classList.remove('active'));
+        if (el) el.classList.add('active');
+        if (name === 'tools') loadTools();
+        if (name === 'categories') loadCats();
+        if (name === 'news') loadNews();
+        if (name === 'dashboard') loadDashboard();
+    }
+
+    // ===== Toast =====
+    function toast(msg, type = 'success') {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast ' + type;
+        t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 3000);
+    }
+
+    // ===== 工具管理 =====
+    let toolsPage = 1;
+    const PAGE_SIZE = 15;
+
+    async function loadTools() {
+        const { data, error } = await supabase.from('tools').select('*').order('sort_order');
+        if (error) { toast('加载失败: ' + error.message, 'error'); return; }
+        renderToolsTable(data || [], data ? data.length : 0);
+    }
+
+    function renderToolsTable(data, total) {
+        const cats = {};
+        supabase.from('categories').select('*').then(r => { if (r.data) r.data.forEach(c => cats[c.slug] = c.name); });
+        const start = (toolsPage - 1) * PAGE_SIZE;
+        const page = data.slice(start, start + PAGE_SIZE);
+        let html = '';
+        if (!page.length) {
+            html = '<tr><td colspan="7" class="empty-cell">暂无数据，请先在「初始化数据库」中运行SQL脚本</td></tr>';
+        } else {
+            page.forEach(t => {
+                const tags = (t.tags || []).map(tag => `<span>${tag}</span>`).join('');
+                html += `<tr>
+                    <td class="icon-cell">${t.icon || '🤖'}</td>
+                    <td><b>${t.name}</b><br><a href="${t.url || '#'}" target="_blank" class="url-link">${t.url || ''}</a></td>
+                    <td>${cats[t.category_slug] || t.category_slug || '—'}</td>
+                    <td><div class="tag-cell">${tags}</div></td>
+                    <td>${t.is_free ? '✓' : '—'}</td>
+                    <td>${t.is_hot ? '🔥' : '—'}</td>
+                    <td class="table-tool">
+                        <button class="btn-secondary" onclick="editTool(${t.id})">编辑</button>
+                        <button class="btn-danger" onclick="delTool(${t.id})">删除</button>
+                    </td>
+                </tr>`;
+            });
+        }
+        document.getElementById('toolsTable').innerHTML = html;
+        renderPagination(total, toolsPage, 'toolsPagination', (p) => { toolsPage = p; renderToolsTable(data, total); });
+    }
+
+    function renderPagination(total, current, containerId, cb) {
+        const totalPages = Math.ceil(total / PAGE_SIZE);
+        let html = `<button ${current <= 1 ? 'disabled' : ''} onclick="(${cb.toString()})(${current - 1})">‹</button>`;
+        for (let i = 1; i <= totalPages; i++) {
+            if (i === 1 || i === totalPages || (i >= current - 1 && i <= current + 1)) {
+                html += `<button class="${i === current ? 'active' : ''}" onclick="(${cb.toString()})(${i})">${i}</button>`;
+            } else if (i === current - 2 || i === current + 2) {
+                html += `<button disabled>…</button>`;
+            }
+        }
+        html += `<button ${current >= totalPages ? 'disabled' : ''} onclick="(${cb.toString()})(${current + 1})">›</button>`;
+        document.getElementById(containerId).innerHTML = totalPages > 1 ? html : '';
+    }
+
+    async function loadCatsForSelect() {
+        const { data } = await supabase.from('categories').select('*').order('sort_order');
+        let html = '<option value="">请选择分类</option>';
+        (data || []).forEach(c => { html += `<option value="${c.slug}">${c.icon} ${c.name}</option>`; });
+        document.getElementById('toolCat').innerHTML = html;
+    }
+
+    function openToolModal(id) {
+        loadCatsForSelect();
+        document.getElementById('toolId').value = '';
+        document.getElementById('toolName').value = '';
+        document.getElementById('toolIcon').value = '';
+        document.getElementById('toolCat').value = '';
+        document.getElementById('toolUrl').value = '';
+        document.getElementById('toolDesc').value = '';
+        document.getElementById('toolTags').value = '';
+        document.getElementById('toolFree').checked = false;
+        document.getElementById('toolHot').checked = false;
+        document.getElementById('toolChina').checked = false;
+        document.getElementById('toolModalTitle').textContent = '添加工具';
+        document.getElementById('toolModal').classList.add('show');
+        if (id) {
+            document.getElementById('toolModalTitle').textContent = '编辑工具';
+            supabase.from('tools').select('*').eq('id', id).then(r => {
+                if (r.data && r.data[0]) {
+                    const t = r.data[0];
+                    document.getElementById('toolId').value = t.id;
+                    document.getElementById('toolName').value = t.name;
+                    document.getElementById('toolIcon').value = t.icon || '';
+                    document.getElementById('toolCat').value = t.category_slug || '';
+                    document.getElementById('toolUrl').value = t.url || '';
+                    document.getElementById('toolDesc').value = t.description || '';
+                    document.getElementById('toolTags').value = (t.tags || []).join(', ');
+                    document.getElementById('toolFree').checked = t.is_free;
+                    document.getElementById('toolHot').checked = t.is_hot;
+                    document.getElementById('toolChina').checked = t.is_china;
+                }
+            });
+        }
+    }
+    window.editTool = openToolModal;
+
+    async function saveTool() {
+        const id = document.getElementById('toolId').value;
+        const tagsStr = document.getElementById('toolTags').value;
+        const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : [];
+        const payload = {
+            name: document.getElementById('toolName').value.trim(),
+            icon: document.getElementById('toolIcon').value.trim(),
+            category_slug: document.getElementById('toolCat').value,
+            url: document.getElementById('toolUrl').value.trim(),
+            description: document.getElementById('toolDesc').value.trim(),
+            tags,
+            is_free: document.getElementById('toolFree').checked,
+            is_hot: document.getElementById('toolHot').checked,
+            is_china: document.getElementById('toolChina').checked,
+            updated_at: new Date().toISOString()
+        };
+        if (!payload.name) { toast('请填写工具名称', 'error'); return; }
+        let result;
+        if (id) {
+            result = await supabase.from('tools').update(payload).eq('id', parseInt(id));
+        } else {
+            result = await supabase.from('tools').insert([payload]);
+        }
+        if (result.error) { toast('保存失败: ' + result.error.message, 'error'); return; }
+        closeModal('toolModal');
+        toast(id ? '已更新' : '已添加');
+        loadTools();
+    }
+
+    async function delTool(id) {
+        if (!confirm('确定要删除吗？')) return;
+        const { error } = await supabase.from('tools').delete().eq('id', id);
+        if (error) { toast('删除失败: ' + error.message, 'error'); return; }
+        toast('已删除');
+        loadTools();
+    }
+    window.delTool = delTool;
+
+    // ===== 分类管理 =====
+    async function loadCats() {
+        const { data } = await supabase.from('categories').select('*').order('sort_order');
+        let html = '';
+        if (!data || !data.length) {
+            html = '<tr><td colspan="5" class="empty-cell">暂无分类</td></tr>';
+        } else {
+            data.forEach(c => {
+                html += `<tr>
+                    <td>${c.sort_order}</td>
+                    <td class="icon-cell">${c.icon || '📁'}</td>
+                    <td><b>${c.name}</b></td>
+                    <td><code>${c.slug}</code></td>
+                    <td class="table-tool">
+                        <button class="btn-secondary" onclick="editCat(${c.id})">编辑</button>
+                        <button class="btn-danger" onclick="delCat(${c.id})">删除</button>
+                    </td>
+                </tr>`;
+            });
+        }
+        document.getElementById('catsTable').innerHTML = html;
+    }
+
+    function openCatModal(id) {
+        document.getElementById('catId').value = '';
+        document.getElementById('catName').value = '';
+        document.getElementById('catIcon').value = '';
+        document.getElementById('catSort').value = '0';
+        document.getElementById('catModalTitle').textContent = '添加分类';
+        document.getElementById('catModal').classList.add('show');
+        if (id) {
+            document.getElementById('catModalTitle').textContent = '编辑分类';
+            supabase.from('categories').select('*').eq('id', id).then(r => {
+                if (r.data && r.data[0]) {
+                    const c = r.data[0];
+                    document.getElementById('catId').value = c.id;
+                    document.getElementById('catName').value = c.name;
+                    document.getElementById('catIcon').value = c.icon || '';
+                    document.getElementById('catSort').value = c.sort_order || 0;
+                }
+            });
+        }
+    }
+    window.editCat = openCatModal;
+
+    async function saveCat() {
+        const id = document.getElementById('catId').value;
+        const name = document.getElementById('catName').value.trim();
+        if (!name) { toast('请填写分类名称', 'error'); return; }
+        const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const payload = {
+            name,
+            slug,
+            icon: document.getElementById('catIcon').value.trim(),
+            sort_order: parseInt(document.getElementById('catSort').value) || 0
+        };
+        let result;
+        if (id) {
+            result = await supabase.from('categories').update(payload).eq('id', parseInt(id));
+        } else {
+            result = await supabase.from('categories').insert([payload]);
+        }
+        if (result.error) { toast('保存失败: ' + result.error.message, 'error'); return; }
+        closeModal('catModal');
+        toast(id ? '已更新' : '已添加');
+        loadCats();
+    }
+    window.saveCat = saveCat;
+
+    async function delCat(id) {
+        if (!confirm('确定要删除吗？')) return;
+        const { error } = await supabase.from('categories').delete().eq('id', id);
+        if (error) { toast('删除失败: ' + error.message, 'error'); return; }
+        toast('已删除');
+        loadCats();
+    }
+    window.delCat = delCat;
+
+    // ===== 新闻管理 =====
+    async function loadNews() {
+        const { data } = await supabase.from('news').select('*').order('created_at', { ascending: false });
+        let html = '';
+        if (!data || !data.length) {
+            html = '<tr><td colspan="5" class="empty-cell">暂无新闻</td></tr>';
+        } else {
+            data.forEach(n => {
+                const date = n.created_at ? new Date(n.created_at).toLocaleDateString('zh-CN') : '—';
+                html += `<tr>
+                    <td><b>${n.title}</b></td>
+                    <td>${n.tag || '—'}</td>
+                    <td>${(n.views || 0).toLocaleString()}</td>
+                    <td>${date}</td>
+                    <td class="table-tool">
+                        <button class="btn-secondary" onclick="editNews(${n.id})">编辑</button>
+                        <button class="btn-danger" onclick="delNews(${n.id})">删除</button>
+                    </td>
+                </tr>`;
+            });
+        }
+        document.getElementById('newsTable').innerHTML = html;
+    }
+
+    function openNewsModal(id) {
+        document.getElementById('newsId').value = '';
+        document.getElementById('newsTitle').value = '';
+        document.getElementById('newsTag').value = '';
+        document.getElementById('newsModalTitle').textContent = '添加新闻';
+        document.getElementById('newsModal').classList.add('show');
+        if (id) {
+            document.getElementById('newsModalTitle').textContent = '编辑新闻';
+            supabase.from('news').select('*').eq('id', id).then(r => {
+                if (r.data && r.data[0]) {
+                    const n = r.data[0];
+                    document.getElementById('newsId').value = n.id;
+                    document.getElementById('newsTitle').value = n.title;
+                    document.getElementById('newsTag').value = n.tag || '';
+                }
+            });
+        }
+    }
+    window.editNews = openNewsModal;
+
+    async function saveNews() {
+        const id = document.getElementById('newsId').value;
+        const title = document.getElementById('newsTitle').value.trim();
+        if (!title) { toast('请填写标题', 'error'); return; }
+        const payload = { title, tag: document.getElementById('newsTag').value.trim() };
+        let result;
+        if (id) {
+            result = await supabase.from('news').update(payload).eq('id', parseInt(id));
+        } else {
+            result = await supabase.from('news').insert([payload]);
+        }
+        if (result.error) { toast('保存失败: ' + result.error.message, 'error'); return; }
+        closeModal('newsModal');
+        toast(id ? '已更新' : '已添加');
+        loadNews();
+    }
+    window.saveNews = saveNews;
+
+    async function delNews(id) {
+        if (!confirm('确定要删除吗？')) return;
+        const { error } = await supabase.from('news').delete().eq('id', id);
+        if (error) { toast('删除失败: ' + error.message, 'error'); return; }
+        toast('已删除');
+        loadNews();
+    }
+    window.delNews = delNews;
+
+    // ===== 数据概览 =====
+    async function loadDashboard() {
+        const [t, c, n] = await Promise.all([
+            supabase.from('tools').select('id', { count: 'exact' }),
+            supabase.from('categories').select('id', { count: 'exact' }),
+            supabase.from('news').select('id', { count: 'exact' })
+        ]);
+        document.getElementById('statTools').textContent = t.count ?? '—';
+        document.getElementById('statCategories').textContent = c.count ?? '—';
+        document.getElementById('statNews').textContent = n.count ?? '—';
+        const { data: hot } = await supabase.from('tools').select('id').eq('is_hot', true);
+        document.getElementById('statHot').textContent = hot ? hot.length : '0';
+    }
+
+    // ===== 初始化数据库 =====
+    function openSetup() {
+        const url = `${SUPABASE_URL}/project/default/sql?new=1`;
+        window.open(url, '_blank');
+    }
+
+    // ===== 弹窗 =====
+    function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+    document.querySelectorAll('.modal-overlay').forEach(el => {
+        el.addEventListener('click', e => { if (e.target === el) el.classList.remove('show'); });
+    });
+
+    // ===== 检查登录状态 =====
+    if (sessionStorage.getItem('aiNavAdmin') === '1') {
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('adminBody').style.display = 'block';
+        loadDashboard();
+    }
+</script>
+</body>
+</html>
